@@ -1,0 +1,33 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+
+# --- Secrets / local configuration ---
+.env
+.env.local
+
+# --- Data: model weights, vector database, any runtime artifacts ---
+data/
+models/
+*.gguf
+*.safetensors
+*.onnx
+*.bin
+
+# --- Uploaded / generated documents must never be committed ---
+uploads/
+*.pdf
+
+# --- OS / editor noise ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

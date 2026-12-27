@@ -1,0 +1,24 @@
+# DocuMind AI — runtime dependencies (Phase 1)
+# All inference is local: no external AI APIs are used at any point.
+# Versions are pinned to the exact set the test suite was verified against.
+
+fastapi==0.169.0
+uvicorn[standard]==0.58.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+python-multipart>=0.0.9
+
+# PDF text extraction
+PyMuPDF==2.3
+
+# Local embeddings + vector store.
+# NOTE: sentence-transformers installs PyTorch from PyPI (CPU build on Windows).
+# For NVIDIA GPU acceleration locally, install a CUDA torch build afterwards —
+# see the README "GPU configuration" section.
+sentence-transformers==5.7.0
+chromadb==1.5.9
+numpy>=1.26
+
+# Streamlit front-end (talks to the FastAPI backend over REST)
+streamlit==1.69.0
+requests>=2.31
