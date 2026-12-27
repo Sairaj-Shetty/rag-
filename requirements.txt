@@ -19,6 +19,11 @@ sentence-transformers==5.7.0
 chromadb==1.5.9
 numpy>=1.26
 
+# Local LLM inference (llama.cpp bindings, compiles llama.cpp from source).
+# Windows needs CMake + Visual Studio Build Tools; Linux/macOS build directly.
+# For NVIDIA GPU offload install with:  CMAKE_ARGS="-DGGML_CUDA=on" pip install llama-cpp-python
+llama-cpp-python==0.3.38
+
 # Streamlit front-end (talks to the FastAPI backend over REST)
 streamlit==1.69.0
 requests>=2.31

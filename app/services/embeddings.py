@@ -55,15 +55,25 @@ class HashEmbedder(BaseEmbedder):
     def __init__(self, dim: int = 384) -> None:
         self.dimension = dim
 
+    @staticmethod
+    def _variants(token: str) -> list[str]:
+        """Token + its singular form, so "leaves" and "leave" share one bucket."""
+        if len(token) > 3 and token.endswith("s") and not token.endswith("ss"):
+            return [token, token[:-1]]
+        return [token]
+
     def encode(self, texts: list[str]) -> np.ndarray:
         vectors = np.zeros((len(texts), self.dimension), dtype=np.float32)
         for row, text in enumerate(texts):
             for token in self._TOKEN.findall(text.lower()):
                 if token in self._STOPWORDS or token.isdigit():
                     continue
-                digest = hashlib.blake2b(token.encode("utf-8"), digest_size=8).digest()
-                index = int.from_bytes(digest, "big") % self.dimension
-                vectors[row, index] += 1.0
+                # Light plural normalisation ("leaves" -> "leave") so the offline
+                # backend is not brittle to singular/plural differences.
+                for variant in self._variants(token):
+                    digest = hashlib.blake2b(variant.encode("utf-8"), digest_size=8).digest()
+                    index = int.from_bytes(digest, "big") % self.dimension
+                    vectors[row, index] += 1.0
         norms = np.linalg.norm(vectors, axis=1, keepdims=True)
         norms[norms == 0] = 1.0
         return vectors / norms

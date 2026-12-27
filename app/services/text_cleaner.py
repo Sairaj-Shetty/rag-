@@ -17,6 +17,9 @@ class TextCleaner:
     _HORIZONTAL_WS = re.compile(r"[^\S\n]+")                  # tabs/odd spaces -> one space
     _MULTI_SPACE = re.compile(r" {2,}")
     _MULTI_NEWLINE = re.compile(r"\n{3,}")                    # collapse big gaps
+    # PDF extraction can insert a space after a decimal point ("4. 2" -> "4.2"),
+    # which would corrupt numbers in chunks, answers and citations.
+    _SPLIT_DECIMAL = re.compile(r"(\d)\.\s+(\d)")
 
     def clean(self, raw: str) -> str:
         if not raw:
@@ -30,4 +33,5 @@ class TextCleaner:
         text = "\n".join(lines)
         text = self._MULTI_SPACE.sub(" ", text)
         text = self._MULTI_NEWLINE.sub("\n\n", text)  # keep one paragraph break max
+        text = self._SPLIT_DECIMAL.sub(r"\1.\2", text)
         return text.strip()

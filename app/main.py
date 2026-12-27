@@ -13,10 +13,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import Settings, get_settings
-from app.routes import documents, health
+from app.routes import chat, documents, health
+from app.services.chat import ChatService, PromptBuilder
 from app.services.chunker import Chunker
 from app.services.embeddings import EmbeddingService
 from app.services.ingest import IngestService
+from app.services.llm import LLMService
 from app.services.pdf_processor import PdfProcessor
 from app.services.session_store import SessionStore
 from app.services.vector_store import VectorStore
@@ -47,6 +49,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         embeddings=embeddings,
         vector_store=vectors,
         sessions=sessions,
+    )
+    llm = LLMService(settings)
+    chat_service = ChatService(
+        settings=settings,
+        ingest=ingest,
+        llm=llm,
+        sessions=sessions,
+        prompts=PromptBuilder(settings),
     )
 
     @asynccontextmanager
@@ -85,9 +95,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.vectors = vectors
     app.state.embeddings = embeddings
     app.state.ingest = ingest
+    app.state.llm = llm
+    app.state.chat = chat_service
 
     app.include_router(health.router, prefix="/api")
     app.include_router(documents.router, prefix="/api")
+    app.include_router(chat.router, prefix="/api")
     return app
 
 
