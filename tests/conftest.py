@@ -33,8 +33,18 @@ DEFAULT_PAGES = [
 ]
 
 
+def make_pages_report() -> list[str]:
+    """A second synthetic document used by isolation and evaluation tests."""
+    return [
+        "Quarterly Report Q4.\n\nThe quarterly revenue reached 4.2 million dollars. "
+        "Growth came mainly from the cloud services segment this quarter.",
+        "Risks. The report mentions supply chain delays and currency fluctuation "
+        "as the main risks for the next year.",
+    ]
+
+
 def make_test_settings(tmp_path: Path, **overrides) -> Settings:
-    """Fast, isolated settings: hash embeddings, small chunks, no sweeper."""
+    """Fast, isolated settings: hash embeddings, extractive LLM, no sweeper."""
     base = dict(
         data_dir=tmp_path / "data",
         models_dir=tmp_path / "models",
@@ -43,6 +53,8 @@ def make_test_settings(tmp_path: Path, **overrides) -> Settings:
         chunk_size=400,
         chunk_overlap=60,
         min_chunk_chars=25,
+        llm_backend="extractive",  # deterministic offline stand-in for the LLM
+        retrieve_with_history=False,  # eval-validated default (see README)
         session_ttl_minutes=0,
         cleanup_orphans_on_startup=False,
         sweeper_interval_seconds=1,

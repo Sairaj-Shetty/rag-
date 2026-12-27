@@ -1,11 +1,8 @@
-"""DocuMind AI — Streamlit front-end (Phase 1).
+"""DocuMind AI — Streamlit chatbot front-end (Phase 2).
 
-Phase 1 demonstrates the ingestion + retrieval pipeline end to end:
-upload a PDF, watch processing status, and preview which chunks (with page
-numbers) semantic search returns for a question.
-
-Phase 2 will replace this preview with real LLM-generated chat answers.
-Everything talks to the FastAPI backend over REST — the UI holds no AI logic.
+A minimal chat interface: upload a PDF, ask questions, get grounded answers
+with source page citations. All AI logic lives in the FastAPI backend — the
+UI only calls REST endpoints and renders the conversation.
 """
 
 from __future__ import annotations
@@ -17,15 +14,15 @@ import streamlit as st
 
 BACKEND_URL = os.environ.get("DOCUMIND_BACKEND_URL", "http://localhost:8000")
 API = f"{BACKEND_URL}/api"
-UPLOAD_TIMEOUT = 600  # seconds; large PDFs take a while on CPU
+UPLOAD_TIMEOUT = 600   # seconds; large PDFs take a while on CPU
+CHAT_TIMEOUT = 600     # seconds; first LLM answer includes model load time
 
 
 st.set_page_config(page_title="DocuMind AI", page_icon="📄", layout="centered")
 st.title("📄 DocuMind AI")
 st.caption(
     "Chat with any PDF using fully local, open-source AI — no external AI APIs. "
-    "**Phase 1:** upload a document and preview semantic retrieval with source page numbers. "
-    "LLM chat answers arrive in Phase 2."
+    "Answers cite the exact source pages."
 )
 
 
@@ -41,7 +38,15 @@ def check_backend() -> dict | None:
 
 def reset_session() -> None:
     st.session_state.session = None
+    st.session_state.messages = []
     st.session_state.uploaded_key = None
+
+
+def extract_detail(response: requests.Response) -> str:
+    detail = response.json().get("detail", response.text)
+    if isinstance(detail, dict):
+        return str(detail.get("message", detail))
+    return str(detail)
 
 
 # ------------------------------------------------------------------ sidebar
@@ -50,8 +55,14 @@ with st.sidebar:
     health = check_backend()
     if health:
         st.success(f"Connected · v{health['app_version']}")
-        st.text(f"Embeddings: {health['embedding_backend']}")
-        st.text(f"Model: {health['embedding_model']}")
+        st.text(f"Embeddings: {health['embedding_model'].split('/')[-1]}")
+        if health.get("llm_backend") == "llama_cpp":
+            if health.get("llm_ready"):
+                st.success("LLM: local model loaded ✔")
+            else:
+                st.warning("LLM: model file missing — set LLM_MODEL_PATH")
+        else:
+            st.info(f"LLM: {health['llm_backend']} (non-neural test mode)")
     else:
         st.error("Backend unreachable.\n\nStart it with:\n`uvicorn app.main:app --reload`")
 
@@ -61,8 +72,15 @@ with st.sidebar:
         st.text(f"File: {session['filename']}")
         st.text(f"Pages: {session['page_count']}")
         st.text(f"Chunks: {session['chunk_count']}")
-        st.text(f"Session: {session['session_id'][:8]}…")
-        if st.button("🗑️ Replace document", use_container_width=True):
+        col_clear, col_replace = st.columns(2)
+        if col_clear.button("🧹 Clear chat", use_container_width=True):
+            try:
+                requests.delete(f"{API}/documents/{session['session_id']}/chat", timeout=30)
+            except requests.RequestException:
+                pass
+            st.session_state.messages = []
+            st.rerun()
+        if col_replace.button("🔄 New PDF", use_container_width=True):
             try:
                 requests.delete(f"{API}/documents/{session['session_id']}", timeout=30)
             except requests.RequestException:
@@ -95,61 +113,89 @@ if uploaded and uploaded_key != st.session_state.get("uploaded_key"):
         if response.ok:
             st.session_state.session = response.json()["session"]
             st.session_state.uploaded_key = uploaded_key
+            st.session_state.messages = []
             st.rerun()
         else:
-            detail = response.json().get("detail", response.text)
-            message = detail.get("message", str(detail)) if isinstance(detail, dict) else str(detail)
-            st.error(f"Upload failed: {message}")
+            st.error(f"Upload failed: {extract_detail(response)}")
 
 session = st.session_state.get("session")
 
-# ------------------------------------------------- retrieval preview (Phase 1)
+# ------------------------------------------------------------------ chat
 if session and session.get("status") == "ready":
-    st.success(f"✅ **{session['filename']}** processed — {session['page_count']} pages indexed into {session['chunk_count']} chunks.")
-    st.divider()
-    st.subheader("🔎 Retrieval preview")
-    st.caption(
-        "Type a question and see exactly which document chunks (with page numbers) the "
-        "semantic search retrieves. In Phase 2 these chunks are given to a local LLM to "
-        "generate the final chat answer."
+    st.success(
+        f"✅ **{session['filename']}** ready — {session['page_count']} pages indexed. "
+        "Ask anything about the document."
     )
-    query = st.text_input(
-        "Your question",
-        placeholder="e.g. How many annual leaves are allowed per year?",
-        key="query_input",
-    )
-    top_k = st.slider("Chunks to retrieve (top_k)", 1, 10, value=4)
 
-    if st.button("Search document", type="primary", disabled=not query.strip()):
-        try:
-            response = requests.post(
-                f"{API}/documents/{session['session_id']}/search",
-                json={"query": query.strip(), "top_k": top_k},
-                timeout=120,
-            )
-        except requests.RequestException as exc:
-            st.error(f"Could not reach the backend: {exc}")
-            response = None
+    messages = st.session_state.setdefault("messages", [])
+    for message in messages:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+            if message["role"] == "assistant":
+                if message.get("pages"):
+                    chips = " ".join(f"`Page {p}`" for p in message["pages"])
+                    st.markdown(f"📖 Sources: {chips}")
+                if message.get("status") == "no_evidence":
+                    st.caption("No matching content was found in this document.")
+                if message.get("sources"):
+                    with st.expander("Show retrieved evidence"):
+                        for source in message["sources"]:
+                            st.markdown(
+                                f"**Page {source['page_number']}** · similarity "
+                                f"`{source['similarity'] * 100:.1f}%`"
+                            )
+                            st.text(source["text"][:400])
+                            st.divider()
 
-        if response is not None and response.ok:
-            data = response.json()
-            if not data["results"]:
-                st.warning("Nothing retrieved from the document for this question.")
-            elif data["max_similarity"] < data["min_similarity_threshold"]:
-                st.warning(
-                    "Best match is weak — the document may not contain this information. "
-                    "(Phase 2 will make the chatbot say this politely instead of guessing.)"
+    question = st.chat_input("Ask a question about the document…")
+    if question and question.strip():
+        st.session_state.messages.append({"role": "user", "content": question.strip()})
+        with st.chat_message("user"):
+            st.markdown(question.strip())
+        with st.chat_message("assistant"):
+            with st.spinner("Thinking…"):
+                try:
+                    response = requests.post(
+                        f"{API}/documents/{session['session_id']}/chat",
+                        json={"question": question.strip()},
+                        timeout=CHAT_TIMEOUT,
+                    )
+                except requests.RequestException as exc:
+                    st.error(f"Could not reach the backend: {exc}")
+                    response = None
+
+            if response is not None and response.ok:
+                data = response.json()
+                if data["status"] == "no_evidence":
+                    shown = (
+                        f"🤷 {data['answer']}\n\n"
+                        "_I only answer from the uploaded document — try rephrasing, "
+                        "or ask about something the PDF covers._"
+                    )
+                else:
+                    shown = data["answer"]
+                st.session_state.messages.append(
+                    {
+                        "role": "assistant",
+                        "content": shown,
+                        "pages": data["cited_pages"],
+                        "status": data["status"],
+                        "sources": data["sources"],
+                    }
                 )
-            for rank, chunk in enumerate(data["results"], start=1):
-                similarity_pct = chunk["similarity"] * 100
-                st.markdown(
-                    f"**{rank}. Page {chunk['page_number']}** · "
-                    f"similarity `{similarity_pct:.1f}%` · chunk `{chunk['chunk_id']}`"
-                )
-                st.progress(min(chunk["similarity"], 1.0))
-                st.text(chunk["text"][:600] + ("…" if len(chunk["text"]) > 600 else ""))
-                st.divider()
+                st.rerun()
+            elif response is not None:
+                st.error(f"Chat failed: {extract_detail(response)}")
 elif session and session.get("status") == "failed":
     st.error(f"Processing failed: {session.get('error')}")
 else:
-    st.info("👈 Upload a text-based PDF to get started. Scanned/image-only PDFs are detected and rejected (OCR is a future feature).")
+    st.info(
+        "👈 Upload a text-based PDF to start chatting. Scanned/image-only PDFs are "
+        "detected and rejected (OCR is a future feature)."
+    )
+    st.markdown(
+        "**Example questions once a document is uploaded:**\n"
+        "- *Explain the main topic of this document in simple words.*\n"
+        "- *How many annual leaves are allowed?*\n"
+        "- *Summarize the key points for revision.*"
+    )

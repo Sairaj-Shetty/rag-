@@ -25,6 +25,7 @@ models/
 # --- Uploaded / generated documents must never be committed ---
 uploads/
 *.pdf
+evaluation/results.json
 
 # --- OS / editor noise ---
 .DS_Store

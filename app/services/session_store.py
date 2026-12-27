@@ -17,6 +17,18 @@ from datetime import datetime, timedelta, timezone
 
 
 @dataclass
+class ChatTurn:
+    """One completed question/answer exchange in a session's conversation."""
+
+    turn_index: int          # 1-based
+    question: str
+    answer: str
+    status: str              # "answer" | "no_evidence"
+    pages: list[int]         # pages cited by the answer (empty for refusals)
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+@dataclass
 class SessionRecord:
     session_id: str
     filename: str
@@ -25,6 +37,7 @@ class SessionRecord:
     page_count: int = 0
     chunk_count: int = 0
     error: str | None = None
+    history: list[ChatTurn] = field(default_factory=list)
 
 
 class SessionStore:
@@ -61,6 +74,32 @@ class SessionStore:
     def delete(self, session_id: str) -> bool:
         with self._lock:
             return self._sessions.pop(session_id, None) is not None
+
+    # ---------------------------------------------------------------- chat history
+    _MAX_TURNS = 100  # safety cap per session
+
+    def append_turn(self, session_id: str, turn: ChatTurn) -> None:
+        with self._lock:
+            record = self._sessions.get(session_id)
+            if record is not None:
+                if len(record.history) >= self._MAX_TURNS:
+                    record.history = record.history[-(self._MAX_TURNS - 1):]
+                record.history.append(turn)
+
+    def get_history(self, session_id: str) -> list[ChatTurn]:
+        with self._lock:
+            record = self._sessions.get(session_id)
+            return list(record.history) if record else []
+
+    def clear_history(self, session_id: str) -> int:
+        """Drop the conversation but keep the document. Returns turns removed."""
+        with self._lock:
+            record = self._sessions.get(session_id)
+            if record is None:
+                return 0
+            removed = len(record.history)
+            record.history = []
+            return removed
 
     def count_active(self) -> int:
         with self._lock:

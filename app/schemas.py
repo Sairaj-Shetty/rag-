@@ -14,6 +14,8 @@ class HealthResponse(BaseModel):
     embedding_backend: str
     embedding_model: str
     embedding_device: str
+    llm_backend: str
+    llm_ready: bool
     active_sessions: int
 
 
@@ -57,3 +59,48 @@ class SearchResponse(BaseModel):
 class DeleteResponse(BaseModel):
     deleted: bool
     session_id: str
+
+
+# --- Chat (Phase 2) -----------------------------------------------------------
+
+
+class ChatRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    top_k: int | None = Field(default=None, ge=1, le=20)
+
+
+class ChatSource(BaseModel):
+    page_number: int
+    chunk_id: str
+    similarity: float
+    text: str
+
+
+class ChatAnswer(BaseModel):
+    session_id: str
+    answer: str
+    status: str  # "answer" | "no_evidence"
+    cited_pages: list[int]
+    sources: list[ChatSource]
+    max_similarity: float
+    min_similarity_threshold: float
+    turn_index: int
+
+
+class ChatTurnOut(BaseModel):
+    turn_index: int
+    question: str
+    answer: str
+    status: str
+    pages: list[int]
+    created_at: datetime
+
+
+class ChatHistoryResponse(BaseModel):
+    session_id: str
+    turns: list[ChatTurnOut]
+
+
+class ClearHistoryResponse(BaseModel):
+    session_id: str
+    cleared_turns: int

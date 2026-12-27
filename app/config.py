@@ -52,9 +52,28 @@ class Settings(BaseSettings):
 
     # --- Retrieval ---------------------------------------------------------------
     top_k: int = 4
-    # Cosine similarity below this = weak evidence. Phase 2 uses it to answer
+    # Cosine similarity below this = weak evidence. Used by the chatbot to answer
     # "this information is not in the document" instead of inventing facts.
     min_similarity: float = 0.20
+
+    # --- LLM (Phase 2: local answer generation) ----------------------------------
+    # "llama_cpp" = real local LLM (quantized .gguf file, e.g. Qwen2.5-3B-Instruct).
+    # "extractive" = deterministic non-neural fallback used by offline tests/CI —
+    #                it quotes the retrieved evidence; it is NOT real AI generation.
+    llm_backend: str = "llama_cpp"
+    llm_model_path: Path | None = None   # path to a local .gguf model file
+    llm_n_ctx: int = 4096                # LLM context window (tokens)
+    llm_n_gpu_layers: int = 0            # 0 = CPU only; >0 offloads N layers to GPU
+    llm_max_new_tokens: int = 400
+    llm_temperature: float = 0.2         # low temperature = factual, less creative
+    llm_n_threads: int = 0               # 0 = auto (use all CPU cores)
+    chat_history_turns: int = 4          # recent conversation turns sent to the LLM
+    answer_context_chars: int = 6000     # cap on total retrieved text sent to the LLM
+    # Follow-up query expansion (prefixing the previous question). OFF by default:
+    # the evaluation A/B showed it HURT retrieval with MiniLM (follow-up top-1
+    # 50% -> 100% when disabled) because the model already handles elliptical
+    # queries. Enable only after re-running evaluation on your setup.
+    retrieve_with_history: bool = False
 
     # --- Sessions / cleanup ---------------------------------------------------------
     session_ttl_minutes: int = 720             # 0 disables the background sweeper

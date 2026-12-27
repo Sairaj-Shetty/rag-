@@ -13,6 +13,7 @@ router = APIRouter(tags=["health"])
 def health(request: Request) -> HealthResponse:
     settings = request.app.state.settings
     embeddings = request.app.state.embeddings
+    llm = request.app.state.llm
     return HealthResponse(
         status="ok",
         app_name=settings.app_name,
@@ -20,5 +21,7 @@ def health(request: Request) -> HealthResponse:
         embedding_backend=embeddings.backend_name,
         embedding_model=embeddings.model_name,
         embedding_device=settings.embedding_device,
+        llm_backend=llm.backend_name,
+        llm_ready=llm.is_ready(),
         active_sessions=request.app.state.sessions.count_active(),
     )

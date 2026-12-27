@@ -1,0 +1,145 @@
+{
+  "description": "DocuMind AI evaluation dataset. Synthetic, non-sensitive documents with questions across the required categories: direct, paraphrased, informal, misspelled, follow-up (requires the previous turn as context) and unanswerable. expected_page is the page a correct retrieval/citation must hit; unanswerable questions must be refused.",
+  "documents": [
+    {
+      "name": "employee_handbook.pdf",
+      "pages": [
+        "DocuMind Employee Handbook.\n\nLeave Policy. Employees get 21 days of paid annual leave every year. Unused leave up to 5 days may be carried forward to the next year.",
+        "Work From Home Policy. Employees may work from home up to two days per week with manager approval. Working remotely from another country is not allowed.",
+        "Company Report 2025.\n\nRevenue was 10.5 million dollars in 2025, an increase of 12 percent over the previous year. The main business segments are cloud services and hardware."
+      ],
+      "questions": [
+        {
+          "id": "hb_direct_1",
+          "category": "direct",
+          "text": "How many annual leaves are allowed per year?",
+          "expected_page": 1,
+          "expected_keywords": ["21"]
+        },
+        {
+          "id": "hb_direct_2",
+          "category": "direct",
+          "text": "What is the work-from-home policy?",
+          "expected_page": 2,
+          "expected_keywords": ["two days"]
+        },
+        {
+          "id": "hb_para_1",
+          "category": "paraphrased",
+          "text": "What is the yearly paid vacation allowance for staff?",
+          "expected_page": 1,
+          "expected_keywords": ["21"]
+        },
+        {
+          "id": "hb_para_2",
+          "category": "paraphrased",
+          "text": "Can employees do their job remotely?",
+          "expected_page": 2,
+          "expected_keywords": ["work from home"]
+        },
+        {
+          "id": "hb_informal_1",
+          "category": "informal",
+          "text": "how many leaves can i take in a year?",
+          "expected_page": 1,
+          "expected_keywords": ["21"]
+        },
+        {
+          "id": "hb_informal_2",
+          "category": "informal",
+          "text": "can i wfh some days if i want?",
+          "expected_page": 2,
+          "expected_keywords": ["two days"]
+        },
+        {
+          "id": "hb_typo_1",
+          "category": "misspelled",
+          "text": "how many anual leaves are alowed?",
+          "expected_page": 1,
+          "expected_keywords": ["21"]
+        },
+        {
+          "id": "hb_typo_2",
+          "category": "misspelled",
+          "text": "what is the werk from home polisy?",
+          "expected_page": 2,
+          "expected_keywords": ["two days"]
+        },
+        {
+          "id": "hb_followup_1",
+          "category": "followup",
+          "text": "and can unused days be carried forward?",
+          "expected_page": 1,
+          "expected_keywords": ["carried forward", "5"],
+          "requires_previous": true
+        },
+        {
+          "id": "hb_unans_1",
+          "category": "unanswerable",
+          "text": "What is the company's stock price?",
+          "expected_page": null,
+          "expected_keywords": []
+        },
+        {
+          "id": "hb_unans_2",
+          "category": "unanswerable",
+          "text": "Who is the CEO of the company?",
+          "expected_page": null,
+          "expected_keywords": []
+        }
+      ]
+    },
+    {
+      "name": "quarterly_report.pdf",
+      "pages": [
+        "Quarterly Report Q4.\n\nThe quarterly revenue reached 4.2 million dollars. Growth came mainly from the cloud services segment this quarter.",
+        "Risks. The report mentions supply chain delays and currency fluctuation as the main risks for the next year."
+      ],
+      "questions": [
+        {
+          "id": "qr_direct_1",
+          "category": "direct",
+          "text": "What was the quarterly revenue?",
+          "expected_page": 1,
+          "expected_keywords": ["4.2"]
+        },
+        {
+          "id": "qr_direct_2",
+          "category": "direct",
+          "text": "What risks are mentioned in the report?",
+          "expected_page": 2,
+          "expected_keywords": ["supply chain"]
+        },
+        {
+          "id": "qr_para_1",
+          "category": "paraphrased",
+          "text": "Which business area grew the most this quarter?",
+          "expected_page": 1,
+          "expected_keywords": ["cloud"]
+        },
+        {
+          "id": "qr_typo_1",
+          "category": "misspelled",
+          "text": "what risks did the comapny mention?",
+          "expected_page": 2,
+          "expected_keywords": ["supply chain"]
+        },
+        {
+          "id": "qr_followup_1",
+          "category": "followup",
+          "text": "and which segment drove that growth?",
+          "expected_page": 1,
+          "expected_keywords": ["cloud"],
+          "requires_previous": true
+        },
+        {
+          "id": "qr_unans_1",
+          "category": "unanswerable",
+          "text": "What is the employee headcount?",
+          "expected_page": null,
+          "expected_keywords": []
+        }
+      ]
+    }
+  ]
+}
